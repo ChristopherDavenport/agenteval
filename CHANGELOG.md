@@ -5,6 +5,14 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+### Changed
+
+- Dependencies: agenttool v0.0.31, up from v0.0.30; agentturn and its
+  `session` module v0.0.44, up from v0.0.40; openresponses v0.0.22, up
+  from v0.0.21. `harbor` and `cmd/agenteval` require the same versions.
+
 ## v0.0.18 - 2026-11-26
 
 ### Added

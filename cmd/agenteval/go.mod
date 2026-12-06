@@ -6,14 +6,14 @@ require (
 	github.com/ChristopherDavenport/agenteval v0.0.18
 	github.com/ChristopherDavenport/agenteval/harbor v0.0.18
 	github.com/ChristopherDavenport/agentsession v0.0.42
-	github.com/ChristopherDavenport/openresponses v0.0.21
+	github.com/ChristopherDavenport/openresponses v0.0.22
 )
 
 require (
 	github.com/BurntSushi/toml v1.6.0 // indirect
-	github.com/ChristopherDavenport/agenttool v0.0.30 // indirect
-	github.com/ChristopherDavenport/agentturn v0.0.40 // indirect
-	github.com/ChristopherDavenport/agentturn/session v0.0.40 // indirect
+	github.com/ChristopherDavenport/agenttool v0.0.31 // indirect
+	github.com/ChristopherDavenport/agentturn v0.0.44 // indirect
+	github.com/ChristopherDavenport/agentturn/session v0.0.44 // indirect
 )
 
 // The replaces build the command against the tree. go install refuses
