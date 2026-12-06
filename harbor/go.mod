@@ -5,13 +5,13 @@ go 1.25.0
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/ChristopherDavenport/agenteval v0.0.18
-	github.com/ChristopherDavenport/agentsession v0.0.42
+	github.com/ChristopherDavenport/agentsession v0.0.43
 )
 
 require (
-	github.com/ChristopherDavenport/agenttool v0.0.31 // indirect
-	github.com/ChristopherDavenport/agentturn v0.0.44 // indirect
-	github.com/ChristopherDavenport/agentturn/session v0.0.44 // indirect
+	github.com/ChristopherDavenport/agenttool v0.0.32 // indirect
+	github.com/ChristopherDavenport/agentturn v0.0.45 // indirect
+	github.com/ChristopherDavenport/agentturn/session v0.0.45 // indirect
 	github.com/ChristopherDavenport/openresponses v0.0.22 // indirect
 )
 
