@@ -217,7 +217,11 @@ provider prefix, to rates in US dollars per million tokens.
 {
   "gpt-5": {"input": 1.25, "cached": 0.125, "output": 10},
   "claude-sonnet-4-5": {"input": 3, "cached": 0.3, "output": 15,
-    "cache_write": 3.75, "cache_write_by_ttl": {"5m": 3.75, "1h": 6}}
+    "cache_write": 3.75, "cache_write_by_ttl": {"5m": 3.75, "1h": 6}},
+  "claude-haiku-5-5": {"input": 0.1, "cached": 0.01, "output": 0.5,
+    "cache_write_by_ttl": {"5m": 0.125, "1h": 0.2},
+    "above": [{"prompt_tokens": 100000, "input": 0.5, "cached": 0.05,
+      "output": 2.5, "cache_write_by_ttl": {"5m": 0.625, "1h": 1}}]}
 }
 ```
 
@@ -228,7 +232,15 @@ which openresponses reports as the
 split by TTL (docs/extensions.md section 5): each TTL's writes at that
 TTL's rate when the usage splits them, else at `cache_write`, and the
 rest of the uncached prompt at `input`, as the extension's Readers rule
-asks. A table with no write rate prices writes as input. A result's `usage`,
+asks. A table with no write rate prices writes as input. `above` lists
+a model's prompt-length tiers, for a provider that charges more for a
+long prompt, in strictly increasing `prompt_tokens`: a call whose
+prompt, its whole `input_tokens` with cache reads and writes, is over a
+tier's `prompt_tokens` is priced entirely at the highest such tier's
+rates, which replace the model's whole; a tier holds no `above` of its
+own. Each call is priced on its own, so a table with tiers is not
+linear over summed usage: price every model call alone and add the
+costs, as the runner and the exporter do. A result's `usage`,
 `model_calls` and `cost_usd` sum every model call on the run's path as
 `agentsession.ModelCalls` reads it, which is what the exported
 document's final metrics sum, so the two agree on the total: every

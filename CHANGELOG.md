@@ -5,6 +5,30 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+### Added
+
+- Prompt-length tiers in a price table: `Rates.Above`, a list of
+  `price.Tier`, read from `above` in the table's JSON, each a
+  `prompt_tokens` and its own `input`, `cached`, `output`,
+  `cache_write` and `cache_write_by_ttl`, for a provider that charges
+  more for a long prompt, as Anthropic does for Claude Haiku 5.5 over
+  100,000 tokens. A call whose prompt, its whole `input_tokens` with
+  cache reads and writes, is over a tier's `prompt_tokens` is priced
+  entirely at the highest such tier's rates; at or under every tier, at
+  the model's own. `Parse` refuses tiers not in strictly increasing
+  order of a positive `prompt_tokens`, a negative rate in a tier, and a
+  tier with an `above` of its own. A table with tiers is not linear
+  over summed usage, so each model call must be priced alone; a table
+  without tiers prices as before.
+
+### Changed
+
+- Dependencies: agenttool v0.0.34, up from v0.0.32; agentturn and its
+  `session` module v0.0.46, up from v0.0.45; openresponses v0.0.23, up
+  from v0.0.22. `harbor` and `cmd/agenteval` require the same versions.
+
 ## v0.0.19 - 2026-12-05
 
 ### Changed

@@ -9,10 +9,10 @@ require (
 )
 
 require (
-	github.com/ChristopherDavenport/agenttool v0.0.32 // indirect
-	github.com/ChristopherDavenport/agentturn v0.0.45 // indirect
-	github.com/ChristopherDavenport/agentturn/session v0.0.45 // indirect
-	github.com/ChristopherDavenport/openresponses v0.0.22 // indirect
+	github.com/ChristopherDavenport/agenttool v0.0.34 // indirect
+	github.com/ChristopherDavenport/agentturn v0.0.46 // indirect
+	github.com/ChristopherDavenport/agentturn/session v0.0.46 // indirect
+	github.com/ChristopherDavenport/openresponses v0.0.23 // indirect
 )
 
 // The require names the released root a consumer fetches; the replace

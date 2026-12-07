@@ -152,3 +152,88 @@ func TestParseErrors(t *testing.T) {
 		t.Errorf("bad file: %v", err)
 	}
 }
+
+// haiku is Claude Haiku 5.5's price, higher over a 100,000-token prompt.
+var haiku = price.Rates{
+	Input: 0.1, Cached: 0.01, Output: 0.5,
+	CacheWriteByTTL: map[string]float64{"5m": 0.125, "1h": 0.2},
+	Above: []price.Tier{{PromptTokens: 100_000, Rates: price.Rates{
+		Input: 0.5, Cached: 0.05, Output: 2.5,
+		CacheWriteByTTL: map[string]float64{"5m": 0.625, "1h": 1},
+	}}},
+}
+
+const haikuJSON = `{"claude-haiku-5-5": {"input": 0.1, "cached": 0.01, "output": 0.5, "cache_write_by_ttl": {"5m": 0.125, "1h": 0.2}, "above": [{"prompt_tokens": 100000, "input": 0.5, "cached": 0.05, "output": 2.5, "cache_write_by_ttl": {"5m": 0.625, "1h": 1}}]}}`
+
+// TestTiers: a call whose prompt, cache reads and writes included, is
+// over a tier's prompt_tokens is priced whole at the highest such
+// tier's rates; at or under every tier, at the base rates.
+func TestTiers(t *testing.T) {
+	table, err := price.Parse([]byte(haikuJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := table.For("anthropic/claude-haiku-5-5"); !reflect.DeepEqual(got, haiku) {
+		t.Fatalf("parsed %+v, want %+v", got, haiku)
+	}
+	three := price.Rates{Input: 1, Cached: 0.1, Output: 2, Above: []price.Tier{
+		{PromptTokens: 1000, Rates: price.Rates{Input: 2, Cached: 0.2, Output: 4}},
+		{PromptTokens: 2000, Rates: price.Rates{Input: 3, Cached: 0.3, Output: 6, CacheWrite: 5}},
+	}}
+	tests := []struct {
+		name  string
+		rates price.Rates
+		usage openresponses.Usage
+		want  float64
+	}{
+		{"under", haiku, usage(50_000, 10_000, 1000), (40_000*0.1 + 10_000*0.01 + 1000*0.5) / 1e6},
+		{"at exactly", haiku, usage(100_000, 0, 1000), (100_000*0.1 + 1000*0.5) / 1e6},
+		{"over", haiku, usage(100_001, 0, 1000), (100_001*0.5 + 1000*2.5) / 1e6},
+		{"cache reads count", haiku, usage(150_000, 140_000, 1000), (10_000*0.5 + 140_000*0.05 + 1000*2.5) / 1e6},
+		{"cache writes count", haiku, writes(120_000, 30_000, 1000, 0, map[string]int{"5m": 50_000, "1h": 30_000}), (10_000*0.5 + 30_000*0.05 + 50_000*0.625 + 30_000*1 + 1000*2.5) / 1e6},
+		{"writes under", haiku, writes(90_000, 30_000, 1000, 0, map[string]int{"5m": 50_000}), (10_000*0.1 + 30_000*0.01 + 50_000*0.125 + 1000*0.5) / 1e6},
+		{"first of three", three, usage(1500, 500, 10), (1000*2 + 500*0.2 + 10*4) / 1e6},
+		{"highest of three", three, usage(2500, 500, 10), (2000*3 + 500*0.3 + 10*6) / 1e6},
+		{"tier's own write rate", three, writes(2500, 0, 0, 1000, nil), (1500*3 + 1000*5) / 1e6},
+		{"tier writes as its input", three, writes(1500, 0, 0, 1000, nil), (1500 * 2) / 1e6},
+		{"base of three", three, usage(1000, 0, 10), (1000*1 + 10*2) / 1e6},
+		{"no tiers", price.Rates{Input: 1, Cached: 0.1, Output: 2}, usage(1_000_000, 0, 0), 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.rates.Cost(tt.usage); math.Abs(got-tt.want) > 1e-12 {
+				t.Errorf("Cost = %.9f, want %.9f", got, tt.want)
+			}
+		})
+	}
+	if got, ok := table.Cost("claude-haiku-5-5", usage(200_000, 0, 0)); !ok || math.Abs(got-0.1) > 1e-12 {
+		t.Errorf("table Cost = %.9f, %v", got, ok)
+	}
+}
+
+func TestTierParseErrors(t *testing.T) {
+	tests := []struct {
+		name, data, want string
+	}{
+		{"zero", `{"m":{"above":[{"prompt_tokens":0}]}}`, "not positive"},
+		{"negative tokens", `{"m":{"above":[{"prompt_tokens":-5}]}}`, "not positive"},
+		{"missing tokens", `{"m":{"above":[{"input":1}]}}`, "not positive"},
+		{"decreasing", `{"m":{"above":[{"prompt_tokens":200},{"prompt_tokens":100}]}}`, "tier 1: prompt_tokens 100 is not above"},
+		{"equal", `{"m":{"above":[{"prompt_tokens":100},{"prompt_tokens":100}]}}`, "is not above"},
+		{"negative rate", `{"m":{"above":[{"prompt_tokens":100,"output":-1}]}}`, "m: tier 0: negative rate"},
+		{"negative write rate", `{"m":{"above":[{"prompt_tokens":100,"cache_write_by_ttl":{"1h":-1}}]}}`, "tier 0: negative cache write rate for 1h"},
+		{"nested", `{"m":{"above":[{"prompt_tokens":100,"above":[{"prompt_tokens":200}]}]}}`, "holds no tiers"},
+		{"nested empty", `{"m":{"above":[{"prompt_tokens":100,"above":[]}]}}`, "holds no tiers"},
+		{"tokens not a number", `{"m":{"above":[{"prompt_tokens":"100"}]}}`, "cannot unmarshal"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := price.Parse([]byte(tt.data)); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want %q", err, tt.want)
+			}
+		})
+	}
+	if _, err := price.Parse([]byte(`{"m":{"above":[{"prompt_tokens":1},{"prompt_tokens":2}]}}`)); err != nil {
+		t.Errorf("increasing tiers: %v", err)
+	}
+}
