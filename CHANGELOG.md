@@ -23,6 +23,12 @@ versions may break the API.
   over summed usage, so each model call must be priced alone; a table
   without tiers prices as before.
 
+### Changed
+
+- Dependencies: agenttool v0.0.34, up from v0.0.32; agentturn and its
+  `session` module v0.0.46, up from v0.0.45; openresponses v0.0.23, up
+  from v0.0.22. `harbor` and `cmd/agenteval` require the same versions.
+
 ## v0.0.19 - 2026-12-05
 
 ### Changed
