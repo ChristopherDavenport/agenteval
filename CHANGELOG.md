@@ -5,6 +5,20 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+### Changed
+
+- Dependencies: agentsession v0.0.45, up from v0.0.43, so a run is
+  recorded in format 0.24, which a reader of 0.22 refuses; agenttool
+  v0.0.36, up from v0.0.34; agentturn and its `session` module v0.0.49,
+  up from v0.0.46. `harbor` and `cmd/agenteval` require the same
+  versions. With agentsession v0.0.45 a run's `Delegated` counts a
+  subsession that has a base, a fork of its parent's conversation, for
+  the model calls it wrote and not for the prefix it inherited, as
+  `agentsession.DelegatedWork` now does; a subsession with no base is
+  counted as before.
+
 ## v0.0.20 - 2026-12-06
 
 ### Added
