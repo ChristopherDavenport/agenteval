@@ -47,7 +47,7 @@ func TestAFoldRecordedWithEventFramesNamesIt(t *testing.T) {
 	}
 	old := hashOf(openresponses.Items{withEvent[0], frames[0].Items[0], withEvent[2]})
 	other := agentsession.HashText("another request")
-	const measured, likely = "differs only in", "records no request of its summary"
+	const measured, likely = "differs only in", "no request of the compaction's summary is recorded"
 	for _, tt := range []struct {
 		name     string
 		recorded string
@@ -152,5 +152,51 @@ func TestAFoldOfFormat28Replays(t *testing.T) {
 	}
 	if model.Served() != model.Steps() {
 		t.Errorf("served %d of %d steps", model.Served(), model.Steps())
+	}
+}
+
+// A redaction leaves no hash of the original's in the fold member, and gives
+// the compaction's record of its summary's request the hash the redacted
+// session rebuilds (agentredact, format 0.28): a strict replay checks the
+// fold against that. A request that does not hash to it diverges, and with
+// neither hash the fold is unverifiable, not diverged.
+func TestAFoldIsCheckedAgainstItsRecordedRequest(t *testing.T) {
+	prompts := []string{"one", "two"}
+	live := summarizer{summary: shortSummary}
+	for _, tt := range []struct {
+		name string
+		hash string // what the fold member holds in its hash's place
+		bare bool   // no request of the summary is recorded
+		opts []compact.Option
+		want error
+	}{
+		{"redacted", "[REDACTED hash#1]", false, nil, nil},
+		{"no hash", "", false, nil, nil},
+		{"redacted, another prompt", "[REDACTED hash#1]", false, []compact.Option{compact.WithSummaryPrompt("Write a haiku.")}, replay.ErrDiverged},
+		{"redacted, no request", "[REDACTED hash#1]", true, nil, replay.ErrUnverifiable},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, _, err := rerunWith(t, fixtureConfig(live), localFold(live), prompts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			setFoldHashes(t, s, tt.hash)
+			for _, e := range s.Entries() {
+				if c, ok := e.(*agentsession.CompactionEntry); ok && tt.bare {
+					c.Request = nil
+				}
+			}
+			model, err := replay.NewModel(s, replay.Strict())
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, err = rerunWith(t, fixtureConfig(model), localFold(model, tt.opts...), prompts...)
+			if !errors.Is(err, tt.want) || tt.want == nil && err != nil {
+				t.Errorf("err = %v, want %v", err, tt.want)
+			}
+			if tt.want == nil && model.Served() != model.Steps() {
+				t.Errorf("served %d of %d steps", model.Served(), model.Steps())
+			}
+		})
 	}
 }

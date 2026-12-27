@@ -15,8 +15,11 @@ versions may break the API.
   recorded hash is of that; a fold now holds the event itself, so no replay
   matches such a recording past that point. It is certain where the frames in
   the events' places give the recorded hash, and "most likely" where they do
-  not and the compaction records no request of its summary, as one written
-  since does.
+  not and no request of the compaction's summary is recorded.
+- A strict replay checks a fold whose own hash is missing, as in a redacted
+  session, against the hash of the request its compaction records (format
+  0.28). A placeholder a redaction left in a hash's place, of a fold, a failed
+  fold or a blocked call, is no hash: the call is unverifiable, not diverged.
 
 ### Changed
 

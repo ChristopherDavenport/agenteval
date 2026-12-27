@@ -157,7 +157,8 @@ type Served struct {
 	EntryID string
 	// Recorded and Got are the hash recorded for the call and the hash
 	// of the request received: the response entry's own hash, or, for
-	// a fold, the one on its compaction entry's fold member. An entry
+	// a fold, the one on its compaction entry's fold member or, where
+	// that has none, on its record of its summary's request. An entry
 	// written before agentturn v0.0.6 carries no fold member at all,
 	// and a response entry carries no hash when the path does not
 	// rebuild that request's input; both leave Recorded empty, and a
@@ -366,7 +367,7 @@ type step struct {
 	// entries on the path up to it say the request was made under.
 	settings agentsession.Settings
 	// foldHash is the hash of the request the recorded fold sent, from
-	// the compaction entry's fold member. It is empty for a fold
+	// the compaction entry ([foldHash]). It is empty for a fold
 	// through the compaction endpoint, which sends no request the
 	// format hashes, and for an entry written before agentturn
 	// v0.0.6, which recorded no fold member at all.
@@ -492,7 +493,7 @@ func NewModel(s *agentsession.Session, opts ...Option) (*Model, error) {
 				// Each summary call the fold made is a step.
 				calls := foldCalls(f)
 				for a := range calls {
-					m.steps = append(m.steps, step{failed: v, fold: f, attempt: a + 1, calls: calls, foldHash: f.RequestHash, settings: settings})
+					m.steps = append(m.steps, step{failed: v, fold: f, attempt: a + 1, calls: calls, foldHash: hashOf(f.RequestHash), settings: settings})
 				}
 				continue
 			}
@@ -505,6 +506,7 @@ func NewModel(s *agentsession.Session, opts ...Option) (*Model, error) {
 				if err := json.Unmarshal(v.Data, &b); err != nil {
 					return nil, fmt.Errorf("replay: model blocked %s: %w", v.ID, err)
 				}
+				b.RequestHash = hashOf(b.RequestHash)
 				m.steps = append(m.steps, step{blocked: v, block: b, settings: settings})
 				continue
 			}
@@ -698,18 +700,32 @@ func failureOf(text string) *openresponses.Error {
 
 // foldHash reads the request hash of the fold a compaction entry
 // records, from the member agentturn writes beyond those the format
-// defines. An entry without the member, or without a hash on it,
-// yields "".
+// defines, or else from the entry's own record of the request of its
+// summary (agentsession RFC 0001, Request of a summary, since 0.28): a
+// redaction gives that one the hash it rebuilds and hides the other. A
+// request with no items is one handed to the compaction endpoint, which
+// adds none, and which no request here is compared with. An entry with
+// neither yields "".
 func foldHash(c *agentsession.CompactionEntry) string {
-	raw, ok := c.Unknown[session.FoldMember]
-	if !ok {
-		return ""
-	}
 	var call session.FoldCall
-	if err := json.Unmarshal(raw, &call); err != nil {
+	_ = json.Unmarshal(c.Unknown[session.FoldMember], &call) // one in another form names no hash
+	if hash := hashOf(call.RequestHash); hash != "" {
+		return hash
+	}
+	if c.Request != nil && len(c.Request.Items) > 0 {
+		return c.Request.RequestHash
+	}
+	return ""
+}
+
+// hashOf is hash, or "" where the record holds no hash there: a redaction
+// leaves a placeholder in its place in data the format does not define,
+// which says nothing of what was sent and diverges from nothing.
+func hashOf(hash string) string {
+	if !strings.HasPrefix(hash, agentsession.HashPrefix) {
 		return ""
 	}
-	return call.RequestHash
+	return hash
 }
 
 // startOf returns the index on path of the first entry to serve: 0 for
@@ -1491,8 +1507,8 @@ func outputLimitOnly(req openresponses.Request, recorded string, named map[strin
 
 // foldCause is what the divergence of a fold's request from the hash
 // recorded for it adds: the cause the request itself shows, or "".
-func (m *Model) foldCause(req openresponses.Request, recorded string, older bool) string {
-	if why := eventFrames(req, recorded, m.named, older); why != "" {
+func (m *Model) foldCause(req openresponses.Request, recorded string, bare bool) string {
+	if why := eventFrames(req, recorded, m.named, bare); why != "" {
 		return why
 	}
 	return outputLimitOnly(req, recorded, m.named)
@@ -1505,9 +1521,9 @@ func (m *Model) foldCause(req openresponses.Request, recorded string, older bool
 // can give (agentsession RFC 0001, presentation). It is certain when the
 // request with each frame offered in its event's place has that hash. The
 // frame names where the event came from, which a replay need not know, so
-// where it does not, older says that the compaction records no request of
-// its summary, as one written since does.
-func eventFrames(req openresponses.Request, recorded string, named map[string]bool, older bool) string {
+// where it does not, bare says that no request of the compaction's summary
+// is recorded, which one written since has unless it was taken off.
+func eventFrames(req openresponses.Request, recorded string, named map[string]bool, bare bool) string {
 	offers, err := openresponses.RequestOffers(req)
 	if err != nil {
 		return ""
@@ -1530,12 +1546,11 @@ func eventFrames(req openresponses.Request, recorded string, named map[string]bo
 		}
 	}
 	req.Input = input
-	const cannot = "the recording was made by agentturn v0.0.65 or before, whose folds held the frame of an event in its place, and it does not replay strictly past this point"
 	if got, err := requestHash(req, named); err == nil && got == recorded {
-		return "; the request differs only in holding an event where the recorded one held its frame: " + cannot
+		return "; the request differs only in holding an event where the recorded one held its frame, as agentturn's folds did up to v0.0.65: the recording does not replay strictly past this point"
 	}
-	if older {
-		return "; the request holds an event and the compaction records no request of its summary: most likely " + cannot
+	if bare {
+		return "; the request holds an event, and no request of the compaction's summary is recorded: most likely the recorded one held the event's frame in its place, and the recording then does not replay strictly past this point"
 	}
 	return ""
 }
