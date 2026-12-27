@@ -5,6 +5,28 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+### Added
+
+- A strict replay that diverges at a fold holding an event says that the
+  recording is of agentturn v0.0.65 or before, when it is. Until then a
+  fold's request held each event's frame in the event's place, and its
+  recorded hash is of that; a fold now holds the event itself, so no replay
+  matches such a recording past that point. It is certain where the frames in
+  the events' places give the recorded hash, and "most likely" where they do
+  not and the compaction records no request of its summary, as one written
+  since does.
+
+### Changed
+
+- Dependencies: agentsession's release of format 0.28, up from v0.0.45, so a
+  run is recorded in that format, which a reader of 0.27 refuses; agentturn and
+  its `session` module after v0.0.65, up from v0.0.49; and openresponses
+  v0.0.27, up from v0.0.23. `harbor` and `cmd/agenteval` require the same. A
+  recorded fold also holds the request of its summary, which
+  `Session.Verify` checks.
+
 ## v0.0.21 - 2026-12-10
 
 ### Changed
