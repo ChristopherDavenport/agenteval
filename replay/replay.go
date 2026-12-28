@@ -32,6 +32,10 @@
 // with. A sidecar session's media is served resolved through the
 // reader [WithBlobs] names.
 //
+// A fold that holds an event replays strictly only when agentturn after
+// v0.0.65 recorded it: until then the event's frame stood in its place in
+// the fold's request, and the hash was of that. The divergence says so.
+//
 // A model and its tools are not the whole of what a call was made
 // under. [Model.BeforeModelCall] serves back the instructions and the
 // tool list in force at each recorded call, so a product whose layers
@@ -66,6 +70,7 @@ import (
 	"syscall"
 
 	"github.com/ChristopherDavenport/agentsession"
+	"github.com/ChristopherDavenport/agenttool"
 	"github.com/ChristopherDavenport/agentturn"
 	"github.com/ChristopherDavenport/agentturn/compact"
 	"github.com/ChristopherDavenport/agentturn/session"
@@ -152,7 +157,8 @@ type Served struct {
 	EntryID string
 	// Recorded and Got are the hash recorded for the call and the hash
 	// of the request received: the response entry's own hash, or, for
-	// a fold, the one on its compaction entry's fold member. An entry
+	// a fold, the one on its compaction entry's fold member or, where
+	// that has none, on its record of its summary's request. An entry
 	// written before agentturn v0.0.6 carries no fold member at all,
 	// and a response entry carries no hash when the path does not
 	// rebuild that request's input; both leave Recorded empty, and a
@@ -361,7 +367,7 @@ type step struct {
 	// entries on the path up to it say the request was made under.
 	settings agentsession.Settings
 	// foldHash is the hash of the request the recorded fold sent, from
-	// the compaction entry's fold member. It is empty for a fold
+	// the compaction entry ([foldHash]). It is empty for a fold
 	// through the compaction endpoint, which sends no request the
 	// format hashes, and for an entry written before agentturn
 	// v0.0.6, which recorded no fold member at all.
@@ -487,7 +493,7 @@ func NewModel(s *agentsession.Session, opts ...Option) (*Model, error) {
 				// Each summary call the fold made is a step.
 				calls := foldCalls(f)
 				for a := range calls {
-					m.steps = append(m.steps, step{failed: v, fold: f, attempt: a + 1, calls: calls, foldHash: f.RequestHash, settings: settings})
+					m.steps = append(m.steps, step{failed: v, fold: f, attempt: a + 1, calls: calls, foldHash: hashOf(f.RequestHash), settings: settings})
 				}
 				continue
 			}
@@ -500,6 +506,7 @@ func NewModel(s *agentsession.Session, opts ...Option) (*Model, error) {
 				if err := json.Unmarshal(v.Data, &b); err != nil {
 					return nil, fmt.Errorf("replay: model blocked %s: %w", v.ID, err)
 				}
+				b.RequestHash = hashOf(b.RequestHash)
 				m.steps = append(m.steps, step{blocked: v, block: b, settings: settings})
 				continue
 			}
@@ -693,18 +700,32 @@ func failureOf(text string) *openresponses.Error {
 
 // foldHash reads the request hash of the fold a compaction entry
 // records, from the member agentturn writes beyond those the format
-// defines. An entry without the member, or without a hash on it,
-// yields "".
+// defines, or else from the entry's own record of the request of its
+// summary (agentsession RFC 0001, Request of a summary, since 0.28): a
+// redaction gives that one the hash it rebuilds and hides the other. A
+// request with no items is one handed to the compaction endpoint, which
+// adds none, and which no request here is compared with. An entry with
+// neither yields "".
 func foldHash(c *agentsession.CompactionEntry) string {
-	raw, ok := c.Unknown[session.FoldMember]
-	if !ok {
-		return ""
-	}
 	var call session.FoldCall
-	if err := json.Unmarshal(raw, &call); err != nil {
+	_ = json.Unmarshal(c.Unknown[session.FoldMember], &call) // one in another form names no hash
+	if hash := hashOf(call.RequestHash); hash != "" {
+		return hash
+	}
+	if c.Request != nil && len(c.Request.Items) > 0 {
+		return c.Request.RequestHash
+	}
+	return ""
+}
+
+// hashOf is hash, or "" where the record holds no hash there: a redaction
+// leaves a placeholder in its place in data the format does not define,
+// which says nothing of what was sent and diverges from nothing.
+func hashOf(hash string) string {
+	if !strings.HasPrefix(hash, agentsession.HashPrefix) {
 		return ""
 	}
-	return call.RequestHash
+	return hash
 }
 
 // startOf returns the index on path of the first entry to serve: 0 for
@@ -1448,7 +1469,7 @@ func (m *Model) serveFold(st step, n int, req openresponses.Request, sink openre
 		return fmt.Errorf("%w: compaction %s (step %d): the entry records no hash for the fold's own request", ErrUnverifiable, st.comp.ID, n)
 	}
 	if m.opts.strict && sv.Recorded != "" && !sv.Match {
-		return fmt.Errorf("%w: compaction %s (step %d): the fold's request: recorded %s, received %s%s", ErrDiverged, st.comp.ID, n, sv.Recorded, sv.Got, outputLimitOnly(req, sv.Recorded, m.named))
+		return fmt.Errorf("%w: compaction %s (step %d): the fold's request: recorded %s, received %s%s", ErrDiverged, st.comp.ID, n, sv.Recorded, sv.Got, m.foldCause(req, sv.Recorded, st.comp.Request == nil))
 	}
 	resp := openresponses.NewResponse(req)
 	resp.Usage = st.comp.Usage
@@ -1482,6 +1503,63 @@ func outputLimitOnly(req openresponses.Request, recorded string, named map[strin
 		return ""
 	}
 	return "; the request differs only in its max_output_tokens, which compact.NewLocal sets from agentturn v0.0.13 and a recording made before it never sent: compact.WithRequest can clear it"
+}
+
+// foldCause is what the divergence of a fold's request from the hash
+// recorded for it adds: the cause the request itself shows, or "".
+func (m *Model) foldCause(req openresponses.Request, recorded string, bare bool) string {
+	if why := eventFrames(req, recorded, m.named, bare); why != "" {
+		return why
+	}
+	return outputLimitOnly(req, recorded, m.named)
+}
+
+// eventFrames says, for a fold's request that did not match the hash
+// recorded for it and holds an event, that the recording is of agentturn
+// v0.0.65 or before: compact folded the frame of an event there, and now
+// folds the event and offers the frame, so no such fold has a hash a replay
+// can give (agentsession RFC 0001, presentation). It is certain when the
+// request with each frame offered in its event's place has that hash. The
+// frame names where the event came from, which a replay need not know, so
+// where it does not, bare says that no request of the compaction's summary
+// is recorded, which one written since has unless it was taken off.
+func eventFrames(req openresponses.Request, recorded string, named map[string]bool, bare bool) string {
+	offers, err := openresponses.RequestOffers(req)
+	if err != nil {
+		return ""
+	}
+	frames := map[int]openresponses.Items{}
+	for _, o := range offers {
+		if len(o.Of) == 1 && o.Of[0] >= 0 && o.Of[0] < len(req.Input) && isEvent(req.Input[o.Of[0]]) {
+			frames[o.Of[0]] = o.Items
+		}
+	}
+	if len(frames) == 0 {
+		return ""
+	}
+	input := openresponses.Items{}
+	for i, item := range req.Input {
+		if frame, ok := frames[i]; ok {
+			input = append(input, frame...)
+		} else {
+			input = append(input, item)
+		}
+	}
+	req.Input = input
+	if got, err := requestHash(req, named); err == nil && got == recorded {
+		return "; the request differs only in holding an event where the recorded one held its frame, as agentturn's folds did up to v0.0.65: the recording does not replay strictly past this point"
+	}
+	if bare {
+		return "; the request holds an event, and no request of the compaction's summary is recorded: most likely the recorded one held the event's frame in its place, and the recording then does not replay strictly past this point"
+	}
+	return ""
+}
+
+// isEvent reports whether item is an event the agent delivered, or the note
+// that some were lost.
+func isEvent(item openresponses.Item) bool {
+	t := item.ItemType()
+	return t == agenttool.EventItemType || t == agenttool.EventGapItemType
 }
 
 // Errors a failed fold's text may begin with: the three compact.NewLocal
@@ -1534,7 +1612,7 @@ func (m *Model) serveFailedFold(st step, n int, req openresponses.Request, sink 
 		return fmt.Errorf("%w: failed fold %s (step %d): the entry records no hash for the fold's own request", ErrUnverifiable, st.failed.ID, n)
 	}
 	if m.opts.strict && sv.Recorded != "" && !sv.Match {
-		return fmt.Errorf("%w: failed fold %s (step %d): the fold's request: recorded %s, received %s%s", ErrDiverged, st.failed.ID, n, sv.Recorded, sv.Got, outputLimitOnly(req, sv.Recorded, m.named))
+		return fmt.Errorf("%w: failed fold %s (step %d): the fold's request: recorded %s, received %s%s", ErrDiverged, st.failed.ID, n, sv.Recorded, sv.Got, m.foldCause(req, sv.Recorded, false))
 	}
 	text := st.fold.Error
 	if rest, ok := strings.CutPrefix(text, foldCallFailed); ok {

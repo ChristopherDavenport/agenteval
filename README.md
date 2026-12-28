@@ -113,7 +113,10 @@ unhashed, so a replay that could not have checked what it served says
 so before it starts instead of passing quietly, and at the call for a
 fold — unless `replay.AllowUnhashed()` says to serve it anyway. The
 one call no mode checks is a fold through the compaction endpoint,
-which sends no request the format hashes.
+which sends no request the format hashes. A recording by agentturn
+v0.0.65 or before of a fold that holds an event does not replay
+strictly past that fold, since its hash is of a request with the
+event's frame in the event's place; the divergence names that cause.
 `replay.Tools` serves recorded tool outputs by call ID or by name and
 canonical arguments, so a whole run replays without touching the
 world.
