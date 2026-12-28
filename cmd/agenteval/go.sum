@@ -1,5 +1,9 @@
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
+github.com/ChristopherDavenport/agenteval v0.0.22 h1:ustX+JG9YkjC99V3/TnBB2nAFsnXQBEkaSLG1wlwVkI=
+github.com/ChristopherDavenport/agenteval v0.0.22/go.mod h1:mT7jv2IU4A7SPRQnG3px0d+lDpWCh3xZO88UpgcZhWY=
+github.com/ChristopherDavenport/agenteval/harbor v0.0.22 h1:RGWIsUG4EOxcfFatIH18ZYJ9QVj7svTPFsnvOyWvJmA=
+github.com/ChristopherDavenport/agenteval/harbor v0.0.22/go.mod h1:bJ28BQcfrnxmIrHpVn1r454mmMQmX/ixbMGHwrKRQc4=
 github.com/ChristopherDavenport/agentsession v0.0.49 h1:hjzQGnMbC10lAMWZfoH8eE68cH1WdcdeMxxy7PzArvk=
 github.com/ChristopherDavenport/agentsession v0.0.49/go.mod h1:T/EgwbpLGMzKmb67i/ngmiA2Ljtw2+EGuyMaJTUz5Go=
 github.com/ChristopherDavenport/agenttool v0.0.51 h1:KGB6AsSbHKy6ZWEqJoAQciPQuiYoMYLrIVA3G0cILYU=
