@@ -23,9 +23,9 @@ versions may break the API.
 
 ### Changed
 
-- Dependencies: agentsession's release of format 0.28, up from v0.0.45, so a
-  run is recorded in that format, which a reader of 0.27 refuses; agentturn and
-  its `session` module after v0.0.65, up from v0.0.49; and openresponses
+- Dependencies: agentsession v0.0.49, up from v0.0.45, so a run is recorded in
+  format 0.28, which a reader of 0.27 refuses; agentturn and its `session`
+  module v0.0.66, up from v0.0.49; and openresponses
   v0.0.27, up from v0.0.23. `harbor` and `cmd/agenteval` require the same. A
   recorded fold also holds the request of its summary, which
   `Session.Verify` checks.
