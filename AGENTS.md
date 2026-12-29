@@ -9,7 +9,7 @@ scores written back as `outcome` entries. The design is in
 ## Module
 
 - Module path: `github.com/ChristopherDavenport/agenteval`.
-- Go 1.25 is the floor. The root package name is `agenteval`.
+- Go 1.26 is the floor. The root package name is `agenteval`.
 - The root module depends on
   `github.com/ChristopherDavenport/openresponses`,
   `github.com/ChristopherDavenport/agenttool`,
