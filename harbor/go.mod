@@ -10,8 +10,8 @@ require (
 
 require (
 	github.com/ChristopherDavenport/agenttool v0.0.51 // indirect
-	github.com/ChristopherDavenport/agentturn v0.0.66 // indirect
-	github.com/ChristopherDavenport/agentturn/session v0.0.66 // indirect
+	github.com/ChristopherDavenport/agentturn v0.0.67 // indirect
+	github.com/ChristopherDavenport/agentturn/session v0.0.67 // indirect
 	github.com/ChristopherDavenport/openresponses v0.0.27 // indirect
 )
 

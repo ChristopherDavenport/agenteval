@@ -2,9 +2,9 @@ github.com/ChristopherDavenport/agentsession v0.0.49 h1:hjzQGnMbC10lAMWZfoH8eE68
 github.com/ChristopherDavenport/agentsession v0.0.49/go.mod h1:T/EgwbpLGMzKmb67i/ngmiA2Ljtw2+EGuyMaJTUz5Go=
 github.com/ChristopherDavenport/agenttool v0.0.51 h1:KGB6AsSbHKy6ZWEqJoAQciPQuiYoMYLrIVA3G0cILYU=
 github.com/ChristopherDavenport/agenttool v0.0.51/go.mod h1:1WlPeLpFgYhIAOqOfEGucI5OiCsxv0EnFvRNgfr19oQ=
-github.com/ChristopherDavenport/agentturn v0.0.66 h1:fz/TzVfyFbHXDYJC+o6uwa8XkKZV61BJNWnXo0iStGQ=
-github.com/ChristopherDavenport/agentturn v0.0.66/go.mod h1:NH/4Ilog58aCIARo8Z1AoMbf6nWE1xN7EaF/GiC/NCA=
-github.com/ChristopherDavenport/agentturn/session v0.0.66 h1:oT6N4Avg6VNVFxdj2DGfJs/RXeC25ofJOEggJ2DEpwQ=
-github.com/ChristopherDavenport/agentturn/session v0.0.66/go.mod h1:b2Vc/i6xRCEAzx4V1p97t/ONBdQlbUsZei8W865O9Yw=
+github.com/ChristopherDavenport/agentturn v0.0.67 h1:lrE+9SAHSMScQqtouYJFeBnEtmvuFKp5jmbfadhAcFo=
+github.com/ChristopherDavenport/agentturn v0.0.67/go.mod h1:NH/4Ilog58aCIARo8Z1AoMbf6nWE1xN7EaF/GiC/NCA=
+github.com/ChristopherDavenport/agentturn/session v0.0.67 h1:CKi8vJkKPWV5meMiYDn5fbZV9RFk2Zzr40QuMJOxylM=
+github.com/ChristopherDavenport/agentturn/session v0.0.67/go.mod h1:QYJWrTKBD+WdqVDGfmegzxfV1DfLw+aBjCeMzFe/HbE=
 github.com/ChristopherDavenport/openresponses v0.0.27 h1:FkZprJqp745qupMn5puj3LB71amkOB6IpBwCSA+3eXM=
 github.com/ChristopherDavenport/openresponses v0.0.27/go.mod h1:oZT6GCySXw3+vL5LzrJrRI5qagBumqvwDZdp6Kr++a8=

@@ -12,8 +12,8 @@ require (
 require (
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/ChristopherDavenport/agenttool v0.0.51 // indirect
-	github.com/ChristopherDavenport/agentturn v0.0.66 // indirect
-	github.com/ChristopherDavenport/agentturn/session v0.0.66 // indirect
+	github.com/ChristopherDavenport/agentturn v0.0.67 // indirect
+	github.com/ChristopherDavenport/agentturn/session v0.0.67 // indirect
 )
 
 // The replaces build the command against the tree. go install refuses
